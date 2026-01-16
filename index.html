@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App with WhatsApp Reminders</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            padding: 30px;
+        }
+        
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .input-section {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        input[type="text"], input[type="datetime-local"] {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        button {
+            padding: 12px 24px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #5568d3;
+        }
+        
+        .whatsapp-setup {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #25D366;
+        }
+        
+        .whatsapp-setup input {
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        .todo-list {
+            list-style: none;
+        }
+        
+        .todo-item {
+            background: #f5f5f5;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.2s;
+        }
+        
+        .todo-item:hover {
+            transform: translateX(5px);
+        }
+        
+        .todo-item.completed {
+            opacity: 0.6;
+            text-decoration: line-through;
+        }
+        
+        .todo-content {
+            flex: 1;
+        }
+        
+        .todo-text {
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .todo-time {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .todo-actions {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        
+        .btn-complete {
+            background: #4caf50;
+        }
+        
+        .btn-delete {
+            background: #f44336;
+        }
+        
+        .btn-whatsapp {
+            background: #25D366;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 Todo App</h1>
+        
+        <div class="whatsapp-setup">
+            <strong>🔔 WhatsApp Notifications</strong>
+            <input type="tel" id="phoneNumber" placeholder="Enter your phone number (e.g., +1234567890)">
+            <small>Format: +[country code][number]</small>
+        </div>
+        
+        <div class="input-section">
+            <input type="text" id="todoInput" placeholder="Add a new todo...">
+            <input type="datetime-local" id="reminderTime">
+            <button onclick="addTodo()">Add</button>
+        </div>
+        
+        <ul class="todo-list" id="todoList"></ul>
+    </div>
+
+    <script>
+        let todos = JSON.parse(localStorage.getItem('todos')) || [];
+        let phoneNumber = localStorage.getItem('phoneNumber') || '';
+        
+        document.getElementById('phoneNumber').value = phoneNumber;
+        
+        document.getElementById('phoneNumber').addEventListener('change', (e) => {
+            phoneNumber = e.target.value;
+            localStorage.setItem('phoneNumber', phoneNumber);
+        });
+        
+        function addTodo() {
+            const input = document.getElementById('todoInput');
+            const reminderTime = document.getElementById('reminderTime');
+            const text = input.value.trim();
+            
+            if (!text) return;
+            
+            const todo = {
+                id: Date.now(),
+                text: text,
+                completed: false,
+                reminderTime: reminderTime.value,
+                created: new Date().toISOString()
+            };
+            
+            todos.push(todo);
+            saveTodos();
+            renderTodos();
+            
+            input.value = '';
+            reminderTime.value = '';
+            
+            if (todo.reminderTime) {
+                scheduleReminder(todo);
+            }
+        }
+        
+        function toggleComplete(id) {
+            todos = todos.map(todo => 
+                todo.id === id ? {...todo, completed: !todo.completed} : todo
+            );
+            saveTodos();
+            renderTodos();
+        }
+        
+        function deleteTodo(id) {
+            todos = todos.filter(todo => todo.id !== id);
+            saveTodos();
+            renderTodos();
+        }
+        
+        function sendWhatsAppReminder(todo) {
+            if (!phoneNumber) {
+                alert('Please set your phone number first!');
+                return;
+            }
+            
+            const message = encodeURIComponent(`⏰ Reminder: ${todo.text}`);
+            const whatsappUrl = `https://wa.me/${phoneNumber.replace(/[^0-9]/g, '')}?text=${message}`;
+            window.open(whatsappUrl, '_blank');
+        }
+        
+        function scheduleReminder(todo) {
+            if (!todo.reminderTime) return;
+            
+            const reminderDate = new Date(todo.reminderTime);
+            const now = new Date();
+            const timeUntilReminder = reminderDate - now;
+            
+            if (timeUntilReminder > 0) {
+                setTimeout(() => {
+                    if (Notification.permission === 'granted') {
+                        new Notification('Todo Reminder', {
+                            body: todo.text,
+                            icon: '📝'
+                        });
+                    }
+                    sendWhatsAppReminder(todo);
+                }, timeUntilReminder);
+            }
+        }
+        
+        function renderTodos() {
+            const list = document.getElementById('todoList');
+            list.innerHTML = '';
+            
+            todos.forEach(todo => {
+                const li = document.createElement('li');
+                li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+                
+                const reminderText = todo.reminderTime ? 
+                    `🔔 ${new Date(todo.reminderTime).toLocaleString()}` : 
+                    'No reminder set';
+                
+                li.innerHTML = `
+                    <div class="todo-content">
+                        <div class="todo-text">${todo.text}</div>
+                        <div class="todo-time">${reminderText}</div>
+                    </div>
+                    <div class="todo-actions">
+                        <button class="btn-small btn-complete" onclick="toggleComplete(${todo.id})">
+                            ✓
+                        </button>
+                        <button class="btn-small btn-whatsapp" onclick="sendWhatsAppReminder(${todo.id})">
+                            📱
+                        </button>
+                        <button class="btn-small btn-delete" onclick="deleteTodo(${todo.id})">
+                            ✕
+                        </button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+        
+        function saveTodos() {
+            localStorage.setItem('todos', JSON.stringify(todos));
+        }
+        
+        // Request notification permission
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission();
+        }
+        
+        // Check for due reminders on load
+        todos.forEach(todo => {
+            if (todo.reminderTime && !todo.completed) {
+                scheduleReminder(todo);
+            }
+        });
+        
+        renderTodos();
+    </script>
+</body>
+</html>
